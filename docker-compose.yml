@@ -1,0 +1,39 @@
+version: '3.8'
+networks:
+  jaringan_n8n:
+    name: jaringan_n8n
+
+services:
+  n8n:
+    image: docker.n8n.io/n8nio/n8n
+    container_name: n8n
+    restart: always
+    networks:
+      - jaringan_n8n 
+    ports:
+      - "5678:5678"
+    environment:
+      - GENERIC_TIMEZONE=Asia/Jakarta
+      - TZ=Asia/Jakarta
+      - N8N_HOST=n8n.punnypalentine.web.id
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=https
+      - NODE_ENV=production
+      - WEBHOOK_URL=https://n8n.punnypalentine.web.id/
+      - N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS=true
+      - N8N_PROXY_HOPS=1
+    volumes:
+      - ./n8n_data:/home/node/.n8n
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: cloudflared
+    restart: always
+    networks:
+      - jaringan_n8n 
+    command: tunnel run
+    environment:
+      - TUNNEL_TOKEN=eyJhIjoiYjliODk3ZGE2ZmIzMWQwMDQ5ZTk2NTgwYTI1MDFiODEiLCJ0IjoiZmYwNzMzZjUtOWFjZS00NmYxLWI3MGEtODIzYjI0MzY1N2U1IiwicyI6Ik1XWmlNalV6TnpjdE1HVXlOaTAwWmpRMExUa3haR1l0Tm1SbU5HWm1ORFpsTlRkbSJ9
