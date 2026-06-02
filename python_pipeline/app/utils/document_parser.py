@@ -3,10 +3,37 @@ import docx
 import re
 import io
 
+def remove_references_and_noise(text: str) -> str:
+    """
+    Memotong bagian 'References' atau metadata yang berulang agar tidak masuk ke ringkasan.
+    """
+    # 1. Potong teks mulai dari bagian References / Daftar Pustaka
+    # Biasanya ada di akhir jurnal, didahului dengan newline.
+    ref_match = re.search(r'\n\s*(?:References|Daftar Pustaka|Bibliography)\s*\n', text, re.IGNORECASE)
+    if ref_match:
+        text = text[:ref_match.start()]
+    
+    # 2. Hapus alamat email
+    text = re.sub(r'[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}', '', text)
+    
+    # 3. Hapus format penomoran halaman (contoh: Page | 19, Page 12)
+    text = re.sub(r'(?i)page\s*\|?\s*\d+', '', text)
+    
+    # 4. Hapus header jurnal (contoh: Volume I- Issue III)
+    text = re.sub(r'(?i)Volume\s+[A-Z0-9-]+\s*Issue\s+[A-Z0-9-]+(?:\s*\(\d{4}\))?', '', text)
+    
+    # 5. Hapus nama jurnal spesifik yang sering berulang di header PDF yang kamu upload
+    text = re.sub(r'(?i)Meta\s*Vision Journal of[\s\w]+(?:studies|MVJMS\))?', '', text)
+    
+    return text
+
 def clean_text(text: str) -> str:
     """
     Membersihkan teks dari karakter aneh, spasi berlebih, dan format yang rusak.
     """
+    # Bersihkan noise sebelum merapikan newline
+    text = remove_references_and_noise(text)
+    
     # Hapus multiple newline (enter)
     text = re.sub(r'\n+', '\n ', text)
     # Hapus karakter whitespace berlebih (spasi ganda, tab)

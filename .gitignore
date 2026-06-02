@@ -1,0 +1,20 @@
+# Virtual Environment
+venv/
+env/
+.venv/
+
+# Cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Environment Variables
+.env
+
+# Test Outputs
+hasil_summary_uji_coba.txt
+hasil_validator_uji_coba.txt
+
+# Uploaded Files
+python_pipeline/data/uploads/*
+!python_pipeline/data/uploads/.gitkeep

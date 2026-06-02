@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-# from app.api import routes
+from app.api import routes
 
 app = FastAPI(
     title="NLP Pipeline API",
@@ -16,8 +16,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Nanti kita akan uncomment baris ini setelah file routes.py diisi
-# app.include_router(routes.router, prefix="/api/v1")
+# Menghubungkan router dari routes.py
+app.include_router(routes.router, prefix="/api/v1")
 
 @app.get("/")
 def read_root():
