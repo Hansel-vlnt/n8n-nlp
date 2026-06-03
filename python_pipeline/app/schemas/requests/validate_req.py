@@ -1,5 +1,6 @@
 from pydantic import BaseModel
+from typing import Union
 
 class ValidateRequest(BaseModel):
-    summary_text: str
+    chat_id: Union[str, int]
     user_answer_text: str
