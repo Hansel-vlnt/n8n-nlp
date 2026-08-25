@@ -10,6 +10,8 @@ services:
     restart: always
     networks:
       - jaringan_n8n 
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "5678:5678"
     environment:

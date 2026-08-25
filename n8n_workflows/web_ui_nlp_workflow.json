@@ -1,0 +1,292 @@
+{
+  "name": "N8N-NLP-WebUI-Workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "chat",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "node-webhook",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [250, 300],
+      "webhookId": "webui-chat-webhook"
+    },
+    {
+      "parameters": {
+        "dataType": "string",
+        "value1": "={{ $binary.file ? 'document' : 'text' }}",
+        "rules": {
+          "rules": [
+            {"value2": "document", "output": 0},
+            {"value2": "text", "output": 1}
+          ]
+        }
+      },
+      "id": "node-switch",
+      "name": "Switch (Doc or Text)",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 1,
+      "position": [450, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8000/api/v1/summarize",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "chat_id",
+              "value": "={{ $('Webhook').item.json.body.chat_id }}",
+              "parameterType": "form-data-multipart"
+            }
+          ]
+        },
+        "sendBinaryData": true,
+        "binaryPropertyName": "file",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "id": "node-http-summarize",
+      "name": "HTTP Summarizer (Python)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [700, 150]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "Based strictly on the following text:\n{{ $json.summary_text }}\n\nCreate 10 multiple-choice questions (A, B, C, D) from the text above. You MUST follow these rules:\n1. The questions and all options MUST be in English.\n2. All options (A, B, C, D) MUST be derived strictly from the facts and vocabulary explicitly written in the provided text. DO NOT use outside knowledge.\n3. DO NOT include the answer key or any explanations.\n4. Reply ONLY with the questions and the options."
+      },
+      "id": "node-basic-llm-soal",
+      "name": "Basic LLM Chain (Buat Soal)",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.4,
+      "position": [950, 150]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-1.5-pro"
+      },
+      "id": "node-gemini-model-soal",
+      "name": "Google Gemini Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [950, 350]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8000/api/v1/save_questions",
+        "sendBody": true,
+        "contentType": "json",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "chat_id",
+              "value": "={{ $('Webhook').item.json.body.chat_id }}"
+            },
+            {
+              "name": "questions_text",
+              "value": "={{ $json.text }}"
+            }
+          ]
+        }
+      },
+      "id": "node-http-save-questions",
+      "name": "HTTP Save Questions",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [1250, 150]
+    },
+    {
+      "parameters": {
+        "options": {
+          "responseCode": 200
+        },
+        "respondWith": "json",
+        "responseBody": "={\n  \"status\": \"success\",\n  \"type\": \"questions\",\n  \"summary_text\": {{(JSON.stringify($('HTTP Summarizer (Python)').item.json.summary_text))}},\n  \"text\": {{(JSON.stringify($node['Basic LLM Chain (Buat Soal)'].json.text))}}\n}"
+      },
+      "id": "node-respond-soal",
+      "name": "Respond Webhook (Soal)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1500, 150]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8000/api/v1/validate",
+        "sendBody": true,
+        "contentType": "json",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "chat_id",
+              "value": "={{ $('Webhook').item.json.body.chat_id }}"
+            },
+            {
+              "name": "user_answer_text",
+              "value": "={{ $('Webhook').item.json.body.text }}"
+            }
+          ]
+        }
+      },
+      "id": "node-http-validate",
+      "name": "HTTP Validator (Python)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [700, 450]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.is_correct }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "node-if",
+      "name": "IF Jawaban Benar",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [950, 450]
+    },
+    {
+      "parameters": {
+        "options": {
+          "responseCode": 200
+        },
+        "respondWith": "json",
+        "responseBody": "={\n  \"status\": \"success\",\n  \"type\": \"correct\",\n  \"message\": \"✅ Jawaban Kamu BENAR!\\n\\nAlasan: {{ $node['HTTP Validator (Python)'].json.message }}\\nSkor NLI: {{ Math.round($node['HTTP Validator (Python)'].json.confidence_score * 100) }}%\"\n}"
+      },
+      "id": "node-respond-true",
+      "name": "Respond Webhook (Benar)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1500, 350]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Jawaban user ini dinilai SALAH secara fakta oleh model NLI:\n{{ $json.message }}\n\nTolong berikan penjelasan singkat (dalam bahasa Indonesia) MENGAPA pernyataan tersebut salah berdasarkan ringkasan jurnal."
+      },
+      "id": "node-basic-llm-feedback",
+      "name": "Basic LLM Chain (Feedback)",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.4,
+      "position": [1200, 550]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-1.5-pro"
+      },
+      "id": "node-gemini-model-feedback",
+      "name": "Google Gemini Model (Feedback)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [1200, 750]
+    },
+    {
+      "parameters": {
+        "options": {
+          "responseCode": 200
+        },
+        "respondWith": "json",
+        "responseBody": "={\n  \"status\": \"success\",\n  \"type\": \"incorrect\",\n  \"message\": \"❌ Jawaban Kamu SALAH!\\n\\nSkor NLI: {{ Math.round($node['HTTP Validator (Python)'].json.confidence_score * 100) }}%\\n\\n💡 PENJELASAN:\\n{{ $json.text }}\"\n}"
+      },
+      "id": "node-respond-false",
+      "name": "Respond Webhook (Salah)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1500, 550]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {"node": "Switch (Doc or Text)", "type": "main", "index": 0}
+        ]
+      ]
+    },
+    "Switch (Doc or Text)": {
+      "main": [
+        [
+          {"node": "HTTP Summarizer (Python)", "type": "main", "index": 0}
+        ],
+        [
+          {"node": "HTTP Validator (Python)", "type": "main", "index": 0}
+        ]
+      ]
+    },
+    "HTTP Summarizer (Python)": {
+      "main": [
+        [
+          {"node": "Basic LLM Chain (Buat Soal)", "type": "main", "index": 0}
+        ]
+      ]
+    },
+    "Basic LLM Chain (Buat Soal)": {
+      "main": [
+        [
+          {"node": "HTTP Save Questions", "type": "main", "index": 0}
+        ]
+      ]
+    },
+    "Google Gemini Model": {
+      "ai_languageModel": [
+        [
+          {"node": "Basic LLM Chain (Buat Soal)", "type": "ai_languageModel", "index": 0}
+        ]
+      ]
+    },
+    "HTTP Save Questions": {
+      "main": [
+        [
+          {"node": "Respond Webhook (Soal)", "type": "main", "index": 0}
+        ]
+      ]
+    },
+    "HTTP Validator (Python)": {
+      "main": [
+        [
+          {"node": "IF Jawaban Benar", "type": "main", "index": 0}
+        ]
+      ]
+    },
+    "IF Jawaban Benar": {
+      "main": [
+        [
+          {"node": "Respond Webhook (Benar)", "type": "main", "index": 0}
+        ],
+        [
+          {"node": "Basic LLM Chain (Feedback)", "type": "main", "index": 0}
+        ]
+      ]
+    },
+    "Basic LLM Chain (Feedback)": {
+      "main": [
+        [
+          {"node": "Respond Webhook (Salah)", "type": "main", "index": 0}
+        ]
+      ]
+    },
+    "Google Gemini Model (Feedback)": {
+      "ai_languageModel": [
+        [
+          {"node": "Basic LLM Chain (Feedback)", "type": "ai_languageModel", "index": 0}
+        ]
+      ]
+    }
+  }
+}

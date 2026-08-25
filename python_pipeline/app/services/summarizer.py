@@ -29,6 +29,7 @@ def generate_summary(text: str) -> str:
     if not text or len(text.split()) < 50:
         return text
 
+    # Karena sekarang menggunakan NVIDIA GPU (CUDA), kita bisa memproses semua chunk dengan sangat cepat
     chunks = chunk_text(text, chunk_size=600)
     final_summary_parts = []
 
@@ -47,15 +48,17 @@ def generate_summary(text: str) -> str:
             # Tokenisasi input
             inputs = tokenizer(chunk, max_length=1024, return_tensors="pt", truncation=True).to(device)
             
-            # Generate summary dengan model
-            summary_ids = model.generate(
-                inputs["input_ids"], 
-                max_length=max_len, 
-                min_length=min_len, 
-                length_penalty=2.0, 
-                num_beams=4, 
-                early_stopping=True
-            )
+            # Gunakan torch.no_grad() untuk menghemat RAM dan mempercepat proses secara drastis
+            with torch.no_grad():
+                # Generate summary dengan model (kurangi num_beams menjadi 2 agar 2x lebih cepat)
+                summary_ids = model.generate(
+                    inputs["input_ids"], 
+                    max_length=max_len, 
+                    min_length=min_len, 
+                    length_penalty=2.0, 
+                    num_beams=2, 
+                    early_stopping=True
+                )
             
             # Decode kembali ke teks
             summary_text = tokenizer.decode(summary_ids[0], skip_special_tokens=True)

@@ -32,7 +32,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "http://192.168.1.9:8000/api/v1/summarize",
+        "url": "http://host.docker.internal:8000/api/v1/summarize",
         "sendBody": true,
         "contentType": "multipart-form-data",
         "bodyParameters": {
@@ -48,6 +48,9 @@
               "parameterType": "form-data-multipart"
             }
           ]
+        },
+        "options": {
+          "timeout": 300000
         }
       },
       "id": "node-http-summarize",
@@ -80,7 +83,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "http://192.168.1.9:8000/api/v1/save_questions",
+        "url": "http://host.docker.internal:8000/api/v1/save_questions",
         "sendBody": true,
         "contentType": "json",
         "bodyParameters": {
@@ -117,7 +120,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "http://192.168.1.9:8000/api/v1/validate",
+        "url": "http://host.docker.internal:8000/api/v1/validate",
         "sendBody": true,
         "contentType": "json",
         "bodyParameters": {

@@ -50,7 +50,9 @@ def extract_text_from_pdf(file_bytes: bytes) -> str:
     text = ""
     try:
         pdf_document = fitz.open(stream=file_bytes, filetype="pdf")
-        for page_num in range(len(pdf_document)):
+        # Batasi ke maksimal 15 halaman untuk menghindari timeout dan Out Of Memory
+        max_pages = min(15, len(pdf_document))
+        for page_num in range(max_pages):
             page = pdf_document.load_page(page_num)
             text += page.get_text("text") + " "
     except Exception as e:
